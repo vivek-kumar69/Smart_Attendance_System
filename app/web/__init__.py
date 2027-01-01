@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 import cv2
 
 from flask import (Response, abort, current_app, flash, jsonify, redirect, render_template, request,
-                   send_file, send_from_directory, url_for)
+                   send_file, send_from_directory, session, url_for)
 
 from ..utils import clean_text, decode_image, fmt_ts, validate_student
 
@@ -20,6 +20,51 @@ def sa():
 
 
 def register(app):
+    # ------------------------------------------------------------ authentication
+    @app.get("/healthz")
+    def healthz():
+        return jsonify(status="ok"), 200
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if not app.config["SA_REQUIRE_AUTH"]:
+            return redirect(url_for("dashboard"))
+        if session.get("sa_authenticated"):
+            return redirect(url_for("dashboard"))
+        error = None
+        if request.method == "POST":
+            username = request.form.get("username", "")
+            password = request.form.get("password", "")
+            expected_user = __import__("os").environ.get("SA_ADMIN_USERNAME", "")
+            expected_password = __import__("os").environ.get("SA_ADMIN_PASSWORD", "")
+            if (secrets.compare_digest(username, expected_user) and
+                    secrets.compare_digest(password, expected_password)):
+                session.clear()
+                session["sa_authenticated"] = True
+                session.permanent = True
+                target = request.form.get("next", "/")
+                parsed = urlparse(target)
+                if not target.startswith("/") or target.startswith("//") or parsed.netloc:
+                    target = "/"
+                return redirect(target)
+            error = "Incorrect username or password."
+        return render_template("login.html", error=error)
+
+    @app.post("/logout")
+    def logout():
+        session.clear()
+        return redirect(url_for("login") if app.config["SA_REQUIRE_AUTH"] else url_for("dashboard"))
+
+    @app.before_request
+    def require_login():
+        if not app.config["SA_REQUIRE_AUTH"] or request.endpoint in ("login", "healthz", "static"):
+            return None
+        if session.get("sa_authenticated"):
+            return None
+        if request.path.startswith("/api/"):
+            return jsonify(error="Authentication required."), 401
+        return redirect(url_for("login", next=request.full_path))
+
     # ------------------------------------------------------------ safety
     @app.before_request
     def same_origin_only():
@@ -45,7 +90,7 @@ def register(app):
     @app.context_processor
     def inject():
         s = sa()
-        return {"active_lecture": s.db.get_active_lecture(), "engine_mode": s.engine.mode}
+        return {"active_lecture": s.db.get_active_lecture(), "engine_mode": s.engine.mode,\n                "auth_enabled": current_app.config["SA_REQUIRE_AUTH"]}
 
     # ------------------------------------------------------------ dashboard
     @app.get("/")
@@ -86,7 +131,7 @@ def register(app):
         if lec["status"] == "active" and s.engine.lecture_id != lecture_id:
             s.engine.stop()
             s.engine.start_lecture(lecture_id)
-        return render_template("lecture_live.html", lecture=lec, status=s.lectures.status(lecture_id))
+        return render_template("lecture_live.html", lecture=lec, status=s.lectures.status(lecture_id),\n                               browser_camera=current_app.config["SA_BROWSER_CAMERA"])
 
     @app.post("/lecture/<int:lecture_id>/end")
     def lecture_end(lecture_id):
@@ -342,6 +387,31 @@ def register(app):
         if s.engine.mode != "lecture":
             s.engine.stop()
         return jsonify(mode=s.engine.mode)
+
+    @app.post("/api/browser-frame")
+    def api_browser_frame():
+        if not current_app.config["SA_BROWSER_CAMERA"]:
+            abort(404)
+        engine = sa().engine
+        if engine.mode not in ("lecture", "enroll"):
+            return jsonify(error="Start a lecture or enrollment session first."), 409
+        if not request.mimetype or request.mimetype.lower() != "image/jpeg":
+            return jsonify(error="Send one JPEG camera frame."), 415
+        frame = decode_image(request.get_data(cache=False))
+        if frame is None:
+            return jsonify(error="The uploaded frame is not a valid image."), 400
+        height, width = frame.shape[:2]
+        if height * width > 1920 * 1080:
+            return jsonify(error="Camera frame is too large; use a resolution no higher than 1920x1080."), 413
+        if max(height, width) > 960:
+            scale = 960 / max(height, width)
+            frame = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        try:
+            processed = engine.process_browser_frame(frame)
+        except RuntimeError as exc:
+            return jsonify(error=str(exc)), 409
+        return Response(processed, mimetype="image/jpeg",
+                        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
     @app.get("/video_feed")
     def video_feed():
