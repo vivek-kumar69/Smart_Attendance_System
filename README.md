@@ -97,10 +97,6 @@ Facial photographs and facial embeddings are sensitive biometric information. Ob
 
 The optional liveness feature is basic head-movement checking; it should not be treated as a reliable anti-spoofing or identity-verification system. Face recognition can make mistakes and should not be the sole basis for consequential decisions. The application does not implement lecturer login or role-based access control and is intended for a single trusted local operator.
 
-## Team project
-
-This was developed collaboratively as an academic team project. Add all team members and a summary of their contributions before public release.
-
 ## License
 
 No license has been added for the project source code. Unless the contributors add one, the source remains subject to applicable copyright; contact all project contributors before reuse or redistribution.
