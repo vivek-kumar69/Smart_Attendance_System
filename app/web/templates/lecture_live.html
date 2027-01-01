@@ -21,11 +21,24 @@
 <div class="live">
   <div class="stack">
     {% if lecture.status == 'active' %}
-    <div class="video">
-      <img src="{{ url_for('video_feed') }}" alt="Live camera feed with recognised faces">
-      <span class="cam-status" id="cam">camera…</span>
-    </div>
-    <div class="muted" style="font-size:.85rem">Green = recognised &amp; confirmed · Amber = verifying over several frames · Red = unknown (rejected) · Blue = liveness check pending</div>
+      {% if browser_camera %}
+      <div class="video browser-camera">
+        <video id="browser-video" autoplay muted playsinline></video>
+        <img id="processed-frame" class="processed-overlay" alt="Face recognition overlay" hidden>
+        <span class="cam-status" id="cam">Click Enable camera and allow browser access</span>
+      </div>
+      <div class="row">
+        <button class="btn" type="button" id="browser-start">Enable camera</button>
+        <button class="btn ghost" type="button" id="browser-stop" disabled>Stop camera</button>
+      </div>
+      <p class="muted" style="font-size:.85rem">Your browser camera sends frames securely to the server for recognition. Keep this page open during attendance.</p>
+      {% else %}
+      <div class="video">
+        <img src="{{ url_for('video_feed') }}" alt="Live camera feed with recognised faces">
+        <span class="cam-status" id="cam">camera…</span>
+      </div>
+      {% endif %}
+      <div class="muted" style="font-size:.85rem">Green = recognised &amp; confirmed · Amber = verifying over several frames · Red = unknown (rejected) · Blue = liveness check pending</div>
     {% endif %}
     <div class="card">
       <h2>Attendance <span class="muted" id="count-label"></span></h2>
@@ -80,10 +93,89 @@
 <script>
 const LECTURE_ID = {{ lecture.lecture_id }};
 const ACTIVE = {{ 'true' if lecture.status == 'active' else 'false' }};
+const BROWSER_CAMERA = {{ 'true' if browser_camera else 'false' }};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const badge = v => `<span class="badge ${v == 1 ? 'b-full' : v == 0.5 ? 'b-half' : 'b-absent'}">${v.toFixed(1)}</span>`;
 const pct = c => c == null ? '' : ` <span class="muted">(${Math.round(c * 100)}%)</span>`;
 let lastPhase = '{{ status.phase }}';
+let browserStream = null, sendingFrame = false, processedUrl = null;
+
+async function startBrowserCamera() {
+  const label = document.getElementById('cam');
+  try {
+    browserStream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}}, audio: false
+    });
+    const video = document.getElementById('browser-video');
+    video.srcObject = browserStream;
+    await video.play();
+    document.getElementById('browser-start').disabled = true;
+    document.getElementById('browser-stop').disabled = false;
+    label.textContent = 'Browser camera connected · processing frames';
+    processBrowserFrames();
+  } catch (error) {
+    label.textContent = 'Camera unavailable: ' + (error.message || error);
+    stopBrowserCamera();
+  }
+}
+
+function stopBrowserCamera() {
+  if (browserStream) browserStream.getTracks().forEach(track => track.stop());
+  browserStream = null;
+  const video = document.getElementById('browser-video');
+  if (video) video.srcObject = null;
+  document.getElementById('browser-start').disabled = false;
+  document.getElementById('browser-stop').disabled = true;
+  const overlay = document.getElementById('processed-frame');
+  overlay.hidden = true;
+  overlay.removeAttribute('src');
+  if (processedUrl) URL.revokeObjectURL(processedUrl);
+  processedUrl = null;
+  const label = document.getElementById('cam');
+  if (label) label.textContent = 'Camera stopped';
+}
+
+async function processBrowserFrames() {
+  if (!browserStream) return;
+  const video = document.getElementById('browser-video');
+  if (sendingFrame || video.readyState < 2 || document.hidden) {
+    setTimeout(processBrowserFrames, 250);
+    return;
+  }
+  sendingFrame = true;
+  try {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 640 / video.videoWidth, 480 / video.videoHeight);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.78));
+    if (!blob) throw new Error('Could not capture a camera frame');
+    const response = await fetch('/api/browser-frame', {
+      method: 'POST', headers: {'Content-Type': 'image/jpeg'}, body: blob, cache: 'no-store'
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.error || 'Frame processing failed (' + response.status + ')');
+    }
+    const result = await response.blob();
+    if (processedUrl) URL.revokeObjectURL(processedUrl);
+    processedUrl = URL.createObjectURL(result);
+    const overlay = document.getElementById('processed-frame');
+    overlay.src = processedUrl;
+    overlay.hidden = false;
+    document.getElementById('cam').textContent = 'Camera connected · live recognition';
+  } catch (error) {
+    document.getElementById('cam').textContent = error.message || 'Camera processing error';
+  } finally {
+    sendingFrame = false;
+    if (browserStream) setTimeout(processBrowserFrames, 250);
+  }
+}
+
+document.getElementById('browser-start')?.addEventListener('click', startBrowserCamera);
+document.getElementById('browser-stop')?.addEventListener('click', stopBrowserCamera);
+window.addEventListener('beforeunload', stopBrowserCamera);
 
 async function poll() {
   try {
@@ -111,7 +203,7 @@ async function poll() {
         <td class="num">${badge(s.value)}</td></tr>`).join('')
       : '<tr><td colspan="5" class="empty">No check-ins yet.</td></tr>';
     const cam = document.getElementById('cam');
-    if (cam) cam.textContent = d.camera_status === 'running' ? `${d.camera} · ${d.fps} fps` : (d.camera_error || d.camera_status);
+    if (cam && !BROWSER_CAMERA) cam.textContent = d.camera_status === 'running' ? `${d.camera} · ${d.fps} fps` : (d.camera_error || d.camera_status);
     const feed = document.getElementById('feed');
     if (feed && d.events.length) feed.innerHTML = d.events.map(e =>
       `<li><b>${esc(e.name)}</b> <span class="mono muted">${esc(e.roll)}</span><br>${esc(e.message)} <span class="muted">· ${esc(e.time)} · ${Math.round(e.similarity*100)}%</span></li>`).join('');
