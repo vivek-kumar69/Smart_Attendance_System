@@ -114,16 +114,17 @@ async function startBrowserCamera() {
     label.textContent = 'Browser camera connected · processing frames';
     processBrowserFrames();
   } catch (error) {
-    label.textContent = 'Camera unavailable: ' + (error.message || error);
     stopBrowserCamera();
+    label.textContent = 'Camera unavailable: ' + (error.message || error);
   }
 }
 
 function stopBrowserCamera() {
+  const video = document.getElementById("browser-video");
+  if (!video) return;
   if (browserStream) browserStream.getTracks().forEach(track => track.stop());
   browserStream = null;
-  const video = document.getElementById('browser-video');
-  if (video) video.srcObject = null;
+  video.srcObject = null;
   document.getElementById('browser-start').disabled = false;
   document.getElementById('browser-stop').disabled = true;
   const overlay = document.getElementById('processed-frame');
