@@ -426,13 +426,10 @@ def register(app):
             last = -1
             while True:
                 jpeg, last = engine.wait_jpeg(last, timeout=1.0)
-                yield b"--frame\r
-Content-Type: image/jpeg\r
-Content-Length: " + \
-                    str(len(jpeg)).encode() + b"\r
-\r
-" + jpeg + b"\r
-"
+                yield (b"--frame\r\n"
+                       b"Content-Type: image/jpeg\r\n"
+                       + f"Content-Length: {len(jpeg)}\r\n\r\n".encode()
+                       + jpeg + b"\r\n")
 
         return Response(stream(), mimetype="multipart/x-mixed-replace; boundary=frame",
                         headers={"Cache-Control": "no-store"})
