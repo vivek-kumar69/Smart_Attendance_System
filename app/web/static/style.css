@@ -142,3 +142,8 @@ tr:hover td { background: #fafbf9; }
   main { padding: 1rem .9rem 2rem; }
   .timer { font-size: 2rem; }
 }
+
+/* Browser-camera deployment: local preview with server-side recognition overlay. */
+.browser-camera video { width: 100%; height: 100%; display: block; object-fit: contain; }
+.browser-camera .processed-overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.browser-camera .processed-overlay[hidden] { display: none; }
