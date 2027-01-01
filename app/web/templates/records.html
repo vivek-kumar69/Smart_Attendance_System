@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Attendance records{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Attendance records</h1>
+  <div class="muted">{{ summary.total }} record(s) · {{ summary.full }} full · {{ summary.half }} half · {{ summary.absent }} absent · attendance rate {{ '%.1f'|format(summary.rate) }}%</div></div>
+  <a class="btn" href="{{ url_for('records_csv', **args) }}">Export CSV</a>
+</div>
+<form class="card" method="get" style="margin-bottom:1rem">
+  <div class="row">
+    <div class="field"><label>Student</label>
+      <select name="student_id"><option value="">All students</option>
+        {% for s in students %}<option value="{{ s.student_id }}" {% if args.student_id == s.student_id|string %}selected{% endif %}>{{ s.roll_number }} – {{ s.name }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>Subject</label>
+      <select name="subject"><option value="">All subjects</option>
+        {% for s in subjects %}<option {% if args.subject == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>Lecture</label>
+      <select name="lecture_id"><option value="">All lectures</option>
+        {% for l in lectures %}<option value="{{ l.lecture_id }}" {% if args.lecture_id == l.lecture_id|string %}selected{% endif %}>#{{ l.lecture_id }} {{ l.date }} – {{ l.lecture_name }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>From</label><input type="date" name="date_from" value="{{ args.date_from or '' }}"></div>
+    <div class="field"><label>To</label><input type="date" name="date_to" value="{{ args.date_to or '' }}"></div>
+    <div class="field" style="flex:0 0 auto"><button class="btn">Filter</button> <a class="btn ghost" href="{{ url_for('records') }}">Reset</a></div>
+  </div>
+</form>
+<div class="card table-wrap">
+  {% if rows %}
+  <table>
+    <tr><th>Student</th><th>Roll</th><th>Lecture</th><th>Date</th><th>Initial attendance</th><th>Final attendance</th><th class="num">Value</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><a href="{{ url_for('student_detail', student_id=r.student_id) }}">{{ r.name }}</a></td>
+      <td class="mono">{{ r.roll_number }}</td>
+      <td><a href="{{ url_for('lecture_live', lecture_id=r.lecture_id) }}">{{ r.subject }} · {{ r.lecture_name }}</a></td>
+      <td>{{ r.date }}</td>
+      <td>{% if r.initial_checkin_time %}✓ {{ r.initial_checkin_time[11:] }} <span class="muted">({{ '%.0f'|format(r.initial_confidence*100) }}%)</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td>{% if r.final_checkin_time %}✓ {{ r.final_checkin_time[11:] }} <span class="muted">({{ '%.0f'|format(r.final_confidence*100) }}%)</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="num"><span class="badge {{ 'b-full' if r.attendance_value == 1.0 else ('b-half' if r.attendance_value == 0.5 else 'b-absent') }}">{{ r.attendance_value }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="empty">No records match these filters.</div>{% endif %}
+</div>
+{% endblock %}

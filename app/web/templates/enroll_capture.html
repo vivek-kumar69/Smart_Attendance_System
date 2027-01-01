@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Capture · {{ student.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="muted">Step 2 of 2 · face capture</div><h1>{{ student.name }} <span class="muted mono" style="font-size:1rem">{{ student.roll_number }}</span></h1></div>
+  <a class="btn ghost" href="{{ url_for('student_detail', student_id=student.student_id) }}">Student page</a>
+</div>
+<div class="live">
+  <div class="stack">
+    <div class="video"><img id="video" alt="Camera preview" src="{{ url_for('snapshot') }}"><span class="cam-status" id="cam">camera idle</span></div>
+  </div>
+  <aside class="stack">
+    <div class="card">
+      <div class="muted">Samples captured</div>
+      <div class="progress-ring"><span id="acc">0</span> / <span id="tgt">{{ cfg.enroll_samples }}</span></div>
+      <div class="bar"><i id="bar" style="width:0%"></i></div>
+      <p id="msg" style="min-height:3em;font-weight:600">Press Start and look at the camera.</p>
+      <div class="row">
+        <button class="btn" id="start" {% if active_lecture %}disabled{% endif %}>Start capture</button>
+        <button class="btn ghost" id="stop">Stop camera</button>
+      </div>
+      {% if active_lecture %}<p class="err">A lecture is running; end it first.</p>{% endif %}
+      <p class="muted" style="font-size:.85rem;margin-top:.8rem">Stored for this student: <b id="total">{{ samples }}</b> samples. Rejected frames: <span id="rej">0</span>.</p>
+    </div>
+    <form class="card" method="post" enctype="multipart/form-data" action="{{ url_for('student_upload', student_id=student.student_id) }}">
+      <h2>Or add photos</h2>
+      <p class="muted" style="font-size:.88rem;margin-top:0">Clear, front-facing photos with only this student. JPG/PNG, up to 30 at once.</p>
+      <input type="hidden" name="next" value="{{ url_for('enroll_capture', student_id=student.student_id) }}">
+      <input type="file" name="photos" accept="image/*" multiple required>
+      <div style="margin-top:.7rem"><button class="btn ghost">Upload photos</button></div>
+    </form>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const SID = {{ student.student_id }};
+const video = document.getElementById('video');
+let timer = null;
+async function start() {
+  const r = await fetch(`/api/enroll/${SID}/start`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+  const d = await r.json();
+  if (!r.ok) { document.getElementById('msg').textContent = d.error; return; }
+  video.src = '/video_feed?ts=' + Date.now();
+  if (!timer) timer = setInterval(poll, 500);
+}
+async function stop() {
+  await fetch('/api/engine/stop', {method: 'POST'});
+  clearInterval(timer); timer = null;
+  video.src = '/snapshot.jpg?ts=' + Date.now();
+  document.getElementById('cam').textContent = 'camera idle';
+}
+async function poll() {
+  const d = await (await fetch('/api/status', {cache: 'no-store'})).json();
+  const e = d.enrollment;
+  document.getElementById('cam').textContent = d.camera_status === 'running' ? d.camera : (d.camera_error || d.camera_status);
+  if (!e || e.student_id !== SID) return;
+  document.getElementById('acc').textContent = e.accepted;
+  document.getElementById('tgt').textContent = e.target;
+  document.getElementById('rej').textContent = e.rejected;
+  document.getElementById('total').textContent = e.total_samples;
+  document.getElementById('bar').style.width = (100 * e.accepted / e.target) + '%';
+  document.getElementById('msg').textContent = e.message;
+  if (e.done) { await stop(); document.getElementById('msg').innerHTML = `${e.message}. <a href="/students/${SID}">Review samples</a>`; }
+}
+document.getElementById('start').onclick = start;
+document.getElementById('stop').onclick = stop;
+window.addEventListener('beforeunload', () => navigator.sendBeacon && navigator.sendBeacon('/api/engine/stop'));
+</script>
+{% endblock %}

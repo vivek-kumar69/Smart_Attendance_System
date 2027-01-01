@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Students</h1><div class="muted">{{ students|length }} registered</div></div>
+  <div class="row"><a class="btn ghost" href="{{ url_for('export_students') }}">Export CSV</a><a class="btn" href="{{ url_for('enroll') }}">Enroll student</a></div></div>
+<div class="card table-wrap">
+  {% if students %}
+  <table>
+    <tr><th>Roll</th><th>Name</th><th>Department</th><th>Enrolled</th><th class="num">Face samples</th><th>Status</th><th></th></tr>
+    {% for s in students %}
+    <tr>
+      <td class="mono">{{ s.roll_number }}</td>
+      <td><a href="{{ url_for('student_detail', student_id=s.student_id) }}">{{ s.name }}</a></td>
+      <td>{{ s.department or '—' }}</td><td>{{ s.enrollment_date[:10] }}</td>
+      <td class="num">{% if s.sample_count == 0 %}<span class="badge b-absent">0 – not recognisable</span>{% else %}{{ s.sample_count }}{% endif %}</td>
+      <td>{% if s.active %}<span class="badge b-full">active</span>{% else %}<span class="badge b-neutral">inactive</span>{% endif %}</td>
+      <td><a class="btn ghost sm" href="{{ url_for('enroll_capture', student_id=s.student_id) }}">Add samples</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="empty">No students yet. <a href="{{ url_for('enroll') }}">Enroll the first one</a>.</div>{% endif %}
+</div>
+{% endblock %}

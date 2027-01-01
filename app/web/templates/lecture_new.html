@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Start lecture{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Start lecture</h1><div class="muted">Creates a session and starts the camera.</div></div></div>
+<div class="grid g2">
+  <form class="card" method="post" action="{{ url_for('lecture_start') }}">
+    {% if errors.lecture %}<div class="flash error">{{ errors.lecture }}</div>{% endif %}
+    <div class="field">
+      <label for="subject">Subject</label>
+      <input type="text" id="subject" name="subject" list="subjects" maxlength="100" required value="{{ form.subject or '' }}" placeholder="e.g. Computer Vision &amp; Pattern Recognition">
+      <datalist id="subjects">{% for s in subjects %}<option value="{{ s }}">{% endfor %}</datalist>
+      {% if errors.subject %}<div class="err">{{ errors.subject }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <label for="lecture_name">Lecture name</label>
+      <input type="text" id="lecture_name" name="lecture_name" maxlength="100" required value="{{ form.lecture_name or '' }}" placeholder="e.g. Lecture 7 – Feature descriptors">
+      {% if errors.lecture_name %}<div class="err">{{ errors.lecture_name }}</div>{% endif %}
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="lecturer">Lecturer <span class="muted">(optional)</span></label>
+        <input type="text" id="lecturer" name="lecturer" maxlength="100" value="{{ form.lecturer or '' }}">
+      </div>
+      <div class="field">
+        <label for="duration">Duration (minutes)</label>
+        <input type="number" id="duration" name="duration" min="1" max="600" value="{{ form.duration or cfg.default_duration_minutes }}">
+        {% if errors.duration %}<div class="err">{{ errors.duration }}</div>{% endif %}
+      </div>
+    </div>
+    <button class="btn" type="submit" {% if active_lecture %}disabled{% endif %}>Start lecture</button>
+    {% if active_lecture %}<p class="err">A lecture is already running. <a href="{{ url_for('lecture_live', lecture_id=active_lecture.lecture_id) }}">Open it</a>.</p>{% endif %}
+  </form>
+  <div class="card">
+    <h2>How attendance works</h2>
+    <ol style="padding-left:1.2rem;margin:0" class="stack">
+      <li><b>First check-in</b> during the first {{ cfg.initial_window_minutes }} minutes: a recognised student goes from <span class="badge b-absent">0.0</span> to <span class="badge b-half">0.5</span>.</li>
+      <li>The lecture timer runs for the chosen duration (default {{ cfg.default_duration_minutes }} min). Students are still recognised and shown, but nothing is recorded twice.</li>
+      <li><b>Final check-in</b> opens when the timer reaches zero and stays open {{ cfg.final_window_minutes }} minutes: <span class="badge b-half">0.5</span> → <span class="badge b-full">1.0</span>.</li>
+      <li>Missing the final check leaves the student at 0.5. When the lecture closes, students never seen are recorded as 0.0.</li>
+    </ol>
+    <p class="muted" style="margin-top:1rem">A face must be recognised in {{ cfg.consistency_frames }} of {{ cfg.consistency_window }} consecutive frames (≥ {{ cfg.min_track_seconds }} s) at similarity ≥ {{ '%.2f'|format(cfg.recognition_threshold) }} before anything is recorded.</p>
+  </div>
+</div>
+{% endblock %}

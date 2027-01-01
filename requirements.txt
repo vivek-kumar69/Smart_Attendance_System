@@ -1,0 +1,8 @@
+# Core (all run locally; no cloud services)
+opencv-python>=4.8,<6     # YuNet face detector + SFace recogniser (cv2.FaceDetectorYN / FaceRecognizerSF)
+numpy>=1.24
+Flask>=3.0
+waitress>=3.0             # production-grade local web server (Windows-friendly)
+
+# Only needed for running the automated tests / evaluation script
+pytest>=8.0

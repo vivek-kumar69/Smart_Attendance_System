@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Lecture history{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Lecture history</h1><div class="muted">{{ lectures|length }} lecture(s)</div></div>
+  <a class="btn" href="{{ url_for('lecture_new') }}">Start lecture</a></div>
+<div class="card table-wrap">
+  {% if lectures %}
+  <table>
+    <tr><th>#</th><th>Subject</th><th>Lecture</th><th>Lecturer</th><th>Date</th><th>Start</th><th>End</th><th class="num">Min</th><th class="num">1.0</th><th class="num">0.5</th><th class="num">0.0</th><th>Status</th></tr>
+    {% for l in lectures %}
+    <tr>
+      <td class="mono">{{ l.lecture_id }}</td><td>{{ l.subject }}</td>
+      <td><a href="{{ url_for('lecture_live', lecture_id=l.lecture_id) }}">{{ l.lecture_name }}</a></td>
+      <td>{{ l.lecturer or '—' }}</td><td>{{ l.date }}</td><td>{{ l.start_time[11:] }}</td><td>{{ l.end_time[11:] if l.end_time else '—' }}</td>
+      <td class="num">{{ l.duration_minutes }}</td>
+      <td class="num">{{ l.full_count }}</td><td class="num">{{ l.half_count }}</td><td class="num">{{ l.absent_count }}</td>
+      <td>{% if l.status == 'active' %}<span class="badge b-live">live</span>{% else %}<span class="badge b-neutral">{{ l.status }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="empty">No lectures yet.</div>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local attendance data and biometric images
+data/*
+!data/.gitkeep
+data_backup*/
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+*.backup
+
+# Downloaded neural-network model binaries (fetched by scripts/download_models.py)
+models/*.onnx
+
+# Local logs, editors and OS files
+*.log
+*.tmp
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

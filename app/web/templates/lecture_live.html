@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}{{ lecture.lecture_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="muted">Lecture #{{ lecture.lecture_id }} · {{ lecture.subject }}{% if lecture.lecturer %} · {{ lecture.lecturer }}{% endif %}</div>
+    <h1>{{ lecture.lecture_name }}</h1>
+  </div>
+  <div class="row">
+    <a class="btn ghost" href="{{ url_for('records', lecture_id=lecture.lecture_id) }}">Records</a>
+    <a class="btn ghost" href="{{ url_for('records_csv', lecture_id=lecture.lecture_id) }}">Export CSV</a>
+    {% if lecture.status == 'active' %}
+    <form class="inline" method="post" action="{{ url_for('lecture_end', lecture_id=lecture.lecture_id) }}"
+          onsubmit="return confirm('End this lecture now? Students who have not done the final check-in stay at 0.5, unseen students become 0.0.')">
+      <button class="btn danger">End lecture now</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="live">
+  <div class="stack">
+    {% if lecture.status == 'active' %}
+    <div class="video">
+      <img src="{{ url_for('video_feed') }}" alt="Live camera feed with recognised faces">
+      <span class="cam-status" id="cam">camera…</span>
+    </div>
+    <div class="muted" style="font-size:.85rem">Green = recognised &amp; confirmed · Amber = verifying over several frames · Red = unknown (rejected) · Blue = liveness check pending</div>
+    {% endif %}
+    <div class="card">
+      <h2>Attendance <span class="muted" id="count-label"></span></h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Student</th><th>Roll</th><th>First check-in</th><th>Final check-in</th><th class="num">Value</th></tr></thead>
+        <tbody id="att-body">
+        {% for s in status.students %}
+          <tr><td>{{ s.name }}</td><td class="mono">{{ s.roll_number }}</td>
+            <td>{{ s.initial[11:] if s.initial else '—' }}{% if s.initial_confidence %} <span class="muted">({{ '%.0f'|format(s.initial_confidence*100) }}%)</span>{% endif %}</td>
+            <td>{{ s.final[11:] if s.final else '—' }}{% if s.final_confidence %} <span class="muted">({{ '%.0f'|format(s.final_confidence*100) }}%)</span>{% endif %}</td>
+            <td class="num"><span class="badge {{ 'b-full' if s.value == 1.0 else ('b-half' if s.value == 0.5 else 'b-absent') }}">{{ s.value }}</span></td></tr>
+        {% else %}
+          <tr><td colspan="5" class="empty">No check-ins yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <aside class="stack">
+    <div class="card">
+      <span class="phase {{ status.phase }}" id="phase">{{ status.phase_label }}</span>
+      <div style="margin-top:.8rem" class="muted" id="timer-label">Remaining in lecture</div>
+      <div class="timer" id="timer">{{ status.remaining }}</div>
+      <div class="bar"><i id="bar" style="width:{{ (status.progress*100)|round(1) }}%"></i></div>
+      <div class="muted" style="font-size:.8rem" id="phase-remaining"></div>
+      <dl class="kv" style="margin-top:.8rem">
+        <dt>Lecture ID</dt><dd>#{{ lecture.lecture_id }}</dd>
+        <dt>Started</dt><dd>{{ status.start_time }}</dd>
+        <dt>Lecture ends</dt><dd>{{ status.lecture_end }}</dd>
+        <dt>Final check until</dt><dd>{{ status.final_end }}</dd>
+        <dt>Elapsed</dt><dd id="elapsed">{{ status.elapsed }}</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <div class="counts">
+        <div><b id="c-initial">{{ status.count_initial }}</b><span>first check-in</span></div>
+        <div><b id="c-final">{{ status.count_final }}</b><span>final check-in</span></div>
+        <div><b id="c-full">{{ status.count_full }}</b><span>full (1.0)</span></div>
+      </div>
+    </div>
+    {% if lecture.status == 'active' %}
+    <div class="card">
+      <h2>Live events</h2>
+      <ul class="feed" id="feed"><li class="muted">Waiting for recognitions…</li></ul>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const LECTURE_ID = {{ lecture.lecture_id }};
+const ACTIVE = {{ 'true' if lecture.status == 'active' else 'false' }};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const badge = v => `<span class="badge ${v == 1 ? 'b-full' : v == 0.5 ? 'b-half' : 'b-absent'}">${v.toFixed(1)}</span>`;
+const pct = c => c == null ? '' : ` <span class="muted">(${Math.round(c * 100)}%)</span>`;
+let lastPhase = '{{ status.phase }}';
+
+async function poll() {
+  try {
+    const r = await fetch(`/api/status?lecture_id=${LECTURE_ID}`, {cache: 'no-store'});
+    const d = await r.json();
+    const L = d.lecture;
+    if (!L) return;
+    const ph = document.getElementById('phase');
+    ph.textContent = L.phase_label; ph.className = 'phase ' + L.phase;
+    const inFinal = L.phase === 'final';
+    document.getElementById('timer-label').textContent = inFinal ? 'Final check-in closes in' : (L.phase === 'ended' ? 'Lecture closed' : 'Remaining in lecture');
+    document.getElementById('timer').textContent = inFinal ? L.phase_remaining : L.remaining;
+    document.getElementById('phase-remaining').textContent =
+      L.phase === 'initial' ? `First check-in closes in ${L.phase_remaining}` : '';
+    document.getElementById('bar').style.width = (L.progress * 100).toFixed(1) + '%';
+    document.getElementById('elapsed').textContent = L.elapsed;
+    document.getElementById('c-initial').textContent = L.count_initial;
+    document.getElementById('c-final').textContent = L.count_final;
+    document.getElementById('c-full').textContent = L.count_full;
+    document.getElementById('count-label').textContent = `· ${L.students.length} student(s)`;
+    const body = document.getElementById('att-body');
+    body.innerHTML = L.students.length ? L.students.map(s => `<tr><td>${esc(s.name)}</td><td class="mono">${esc(s.roll_number)}</td>
+        <td>${s.initial ? esc(s.initial.slice(11)) + pct(s.initial_confidence) : '—'}</td>
+        <td>${s.final ? esc(s.final.slice(11)) + pct(s.final_confidence) : '—'}</td>
+        <td class="num">${badge(s.value)}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="empty">No check-ins yet.</td></tr>';
+    const cam = document.getElementById('cam');
+    if (cam) cam.textContent = d.camera_status === 'running' ? `${d.camera} · ${d.fps} fps` : (d.camera_error || d.camera_status);
+    const feed = document.getElementById('feed');
+    if (feed && d.events.length) feed.innerHTML = d.events.map(e =>
+      `<li><b>${esc(e.name)}</b> <span class="mono muted">${esc(e.roll)}</span><br>${esc(e.message)} <span class="muted">· ${esc(e.time)} · ${Math.round(e.similarity*100)}%</span></li>`).join('');
+    if (L.status !== 'active' && ACTIVE) { setTimeout(() => location.reload(), 800); return; }
+    if (L.phase !== lastPhase) { lastPhase = L.phase; }
+  } catch (e) { /* server busy; try again */ }
+}
+if (ACTIVE) { poll(); setInterval(poll, 1000); }
+</script>
+{% endblock %}

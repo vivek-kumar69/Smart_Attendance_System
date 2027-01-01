@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% macro num(key, label, help, step='any') -%}
+<div class="field"><label for="{{ key }}">{{ label }}</label>
+  <input type="number" id="{{ key }}" name="{{ key }}" step="{{ step }}" value="{{ cfg[key] }}">
+  {% if errors[key] %}<div class="err">{{ errors[key] }}</div>{% endif %}
+  <small>{{ help }}</small></div>
+{%- endmacro %}
+{% macro flag(key, label, help) -%}
+<div class="field"><label class="check"><input type="checkbox" name="{{ key }}" {% if cfg[key] in (true, 'on', 'true') %}checked{% endif %}> {{ label }}</label><small>{{ help }}</small></div>
+{%- endmacro %}
+{% block content %}
+<div class="page-head"><div><h1>Settings</h1><div class="muted">Saved to data/settings.json · changes apply immediately</div></div></div>
+<form method="post" class="stack">
+  <div class="grid g2">
+    <div class="card">
+      <h2>Recognition</h2>
+      {{ num('recognition_threshold', 'Recognition threshold (cosine similarity)', 'Faces below this are shown as "Unknown Student". Higher = fewer false accepts, more false rejects. SFace reference point: 0.363.', '0.01') }}
+      {{ num('recognition_margin', 'Ambiguity margin', 'Best student must beat the second-best by this much, else Unknown.', '0.01') }}
+      {{ num('detection_score_threshold', 'Face detector confidence', 'YuNet score needed to accept a detection.', '0.01') }}
+      {{ num('min_face_size', 'Minimum face size (px)', 'Smaller faces are ignored (too little detail to recognise).', '1') }}
+    </div>
+    <div class="card">
+      <h2>Temporal consistency &amp; duplicates</h2>
+      {{ num('consistency_window', 'Voting window (frames)', 'Number of recent frames kept per tracked face.', '1') }}
+      {{ num('consistency_frames', 'Required agreeing frames', 'Same identity needed in this many frames of the window.', '1') }}
+      {{ num('min_track_seconds', 'Minimum time in view (s)', 'Face must be tracked at least this long.', '0.1') }}
+      {{ num('duplicate_cooldown_seconds', 'Duplicate cooldown (s)', 'After a check-in attempt, the same student is ignored for this long (the database also forbids duplicates).', '1') }}
+      {{ num('processing_fps', 'Processing rate (frames/s)', 'Lower this on slow PCs.', '1') }}
+    </div>
+    <div class="card">
+      <h2>Lecture</h2>
+      {{ num('default_duration_minutes', 'Default lecture duration (min)', 'Pre-filled on the Start Lecture form.', '1') }}
+      {{ num('initial_window_minutes', 'First check-in window (min)', 'From lecture start. After this the first check-in closes.', '1') }}
+      {{ num('final_window_minutes', 'Final check-in window (min)', 'Opens when the lecture timer reaches zero.', '1') }}
+      {{ flag('allow_late_initial_checkin', 'Allow late first check-in', 'Accept the first check-in during the whole lecture, not only the first window.') }}
+    </div>
+    <div class="card">
+      <h2>Dataset</h2>
+      {{ num('enroll_samples', 'Samples per enrollment', 'Diverse samples captured by the webcam enrollment.', '1') }}
+      {{ num('enroll_min_sharpness', 'Minimum sharpness', 'Variance of Laplacian of the 112×112 face crop.', '1') }}
+      {{ num('enroll_max_similarity_between_samples', 'Near-duplicate limit', 'A new sample this similar to an existing one is skipped.', '0.01') }}
+      {{ num('max_samples_per_student', 'Max samples per student', 'Hard cap on stored samples.', '1') }}
+      {{ flag('auto_update_enabled', 'Auto-add samples after confident recognitions', 'Keeps the gallery up to date (new haircut, glasses…) without retraining.') }}
+      {{ num('auto_update_min_similarity', 'Auto-add minimum similarity', 'Only very confident recognitions are added.', '0.01') }}
+      {{ num('auto_update_max_per_student', 'Max auto-added samples per student', 'Prevents uncontrolled growth.', '1') }}
+    </div>
+    <div class="card">
+      <h2>Liveness (basic)</h2>
+      {{ flag('liveness_enabled', 'Require a small head movement before recording', 'Rejects a photo held perfectly still. Not a secure anti-spoofing system.') }}
+      {{ num('liveness_min_yaw_range', 'Required head-turn amount', 'Range of the yaw proxy (nose offset / eye distance).', '0.01') }}
+    </div>
+    <div class="card">
+      <h2>Camera</h2>
+      <div class="field"><label for="camera_source">Camera source</label>
+        <input type="text" id="camera_source" name="camera_source" value="{{ cfg.camera_source }}">
+        <small>0 = built-in webcam, 1 = second camera. A path to a video file or a folder of images also works (demo without a webcam).</small></div>
+      <div class="row">{{ num('camera_width', 'Width', '', '1') }}{{ num('camera_height', 'Height', '', '1') }}</div>
+      <p class="muted" style="font-size:.88rem">Status: <b>{{ camera.status }}</b>{% if camera.error %} – {{ camera.error }}{% endif %}</p>
+    </div>
+  </div>
+  <div><button class="btn">Save settings</button></div>
+</form>
+
+<div class="card" style="margin-top:1rem">
+  <h2>Backup &amp; export</h2>
+  <p class="muted" style="margin-top:0">Database integrity check: <b>{{ 'OK' if integrity else 'FAILED' }}</b>. Backups are also kept in <span class="mono">data/backups/</span>.</p>
+  <div class="row">
+    <a class="btn ghost" href="{{ url_for('backup_database') }}">Download database backup (.db)</a>
+    <a class="btn ghost" href="{{ url_for('records_csv') }}">Export all attendance (CSV)</a>
+    <a class="btn ghost" href="{{ url_for('export_students') }}">Export students (CSV)</a>
+  </div>
+</div>
+{% endblock %}

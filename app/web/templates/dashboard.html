@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Dashboard</h1><div class="muted">Face-recognition attendance · runs entirely on this computer</div></div>
+  {% if active_lecture %}
+    <a class="btn" href="{{ url_for('lecture_live', lecture_id=active_lecture.lecture_id) }}">Open running lecture</a>
+  {% else %}
+    <a class="btn" href="{{ url_for('lecture_new') }}">Start lecture</a>
+  {% endif %}
+</div>
+
+<div class="grid g4" style="margin-bottom:1rem">
+  <div class="card stat"><div class="n">{{ stats.students }}</div><div class="l">Active students</div></div>
+  <div class="card stat"><div class="n">{{ stats.embeddings }}</div><div class="l">Face samples (embeddings)</div></div>
+  <div class="card stat"><div class="n">{{ stats.lectures }}</div><div class="l">Lectures</div></div>
+  <div class="card stat"><div class="n">{{ stats.records }}</div><div class="l">Attendance records</div></div>
+</div>
+
+<div class="grid g4" style="margin-bottom:1rem">
+  <a class="card tile" href="{{ url_for('lecture_new') }}"><b>Start Lecture</b><span class="muted">Create a session and take two-stage attendance.</span></a>
+  <a class="card tile" href="{{ url_for('enroll') }}"><b>Student Enrollment</b><span class="muted">Register a student and capture face samples.</span></a>
+  <a class="card tile" href="{{ url_for('records') }}"><b>Attendance Records</b><span class="muted">Filter, review and export to CSV.</span></a>
+  <a class="card tile" href="{{ url_for('students') }}"><b>Student Management</b><span class="muted">Edit students, review or delete face data.</span></a>
+  <a class="card tile" href="{{ url_for('lecture_history') }}"><b>Lecture History</b><span class="muted">Past sessions and their attendance.</span></a>
+  <a class="card tile" href="{{ url_for('settings') }}"><b>Settings &amp; Backup</b><span class="muted">Thresholds, camera, database backup.</span></a>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <h2>Recent lectures</h2>
+    {% if lectures %}
+    <div class="table-wrap"><table>
+      <tr><th>Lecture</th><th>Date</th><th class="num">1.0</th><th class="num">0.5</th><th>Status</th></tr>
+      {% for l in lectures %}
+      <tr>
+        <td><a href="{{ url_for('lecture_live', lecture_id=l.lecture_id) }}">{{ l.subject }} · {{ l.lecture_name }}</a></td>
+        <td>{{ l.date }}</td><td class="num">{{ l.full_count }}</td><td class="num">{{ l.half_count }}</td>
+        <td>{% if l.status == 'active' %}<span class="badge b-live">live</span>{% else %}<span class="badge b-neutral">{{ l.status }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    {% else %}<div class="empty">No lectures yet.</div>{% endif %}
+  </div>
+  <div class="card">
+    <h2>System</h2>
+    <dl class="kv">
+      <dt>Recognition model</dt><dd>SFace (128-D embeddings), local ONNX</dd>
+      <dt>Face detector</dt><dd>YuNet, local ONNX</dd>
+      <dt>Gallery</dt><dd>{{ gallery.size }} samples · {{ gallery.num_students }} students</dd>
+      <dt>Camera</dt><dd>{{ camera.status }}{% if camera.description %} · {{ camera.description }}{% endif %}</dd>
+      <dt>Engine</dt><dd>{{ engine_mode }}</dd>
+    </dl>
+    {% if stats.students == 0 %}
+    <p class="muted" style="margin-top:1rem">Start by <a href="{{ url_for('enroll') }}">enrolling a student</a>.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

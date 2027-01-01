@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ student.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="muted">Student #{{ student.student_id }}</div><h1>{{ student.name }} <span class="muted mono" style="font-size:1rem">{{ student.roll_number }}</span></h1></div>
+  <a class="btn" href="{{ url_for('enroll_capture', student_id=student.student_id) }}">Capture more samples</a>
+</div>
+<div class="grid g2" style="margin-bottom:1rem">
+  <form class="card" method="post" action="{{ url_for('student_edit', student_id=student.student_id) }}">
+    <h2>Details</h2>
+    <div class="row">
+      <div class="field"><label>Name</label><input type="text" name="name" maxlength="100" required value="{{ student.name }}"></div>
+      <div class="field"><label>Roll number</label><input type="text" name="roll_number" maxlength="32" required value="{{ student.roll_number }}"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Department</label><input type="text" name="department" maxlength="100" value="{{ student.department or '' }}"></div>
+      <div class="field"><label>Email</label><input type="email" name="email" maxlength="100" value="{{ student.email or '' }}"></div>
+    </div>
+    <div class="field"><label>Notes</label><textarea name="notes" rows="2" maxlength="500">{{ student.notes or '' }}</textarea></div>
+    <div class="field"><label class="check"><input type="checkbox" name="active" {% if student.active %}checked{% endif %}> Active (included in recognition and absentee marking)</label></div>
+    <button class="btn">Save</button>
+    <div class="muted" style="font-size:.85rem;margin-top:.6rem">Enrolled {{ student.enrollment_date }}</div>
+  </form>
+  <div class="card">
+    <h2>Biometric data &amp; privacy</h2>
+    <p class="muted" style="margin-top:0">Face data is stored only on this computer as 128-number embeddings plus small 112×112 face crops for review. You can remove any single sample (for example a wrong auto-added one) below.</p>
+    <form method="post" action="{{ url_for('student_delete_biometrics', student_id=student.student_id) }}"
+          onsubmit="return confirm('Delete ALL face samples of this student? They will no longer be recognised until re-enrolled. Attendance history is kept.')">
+      <button class="btn ghost">Delete all face data (keep attendance)</button>
+    </form>
+    <form method="post" action="{{ url_for('student_delete', student_id=student.student_id) }}" style="margin-top:.6rem"
+          onsubmit="return confirm('Permanently delete this student, their face data AND their attendance history?')">
+      <button class="btn danger">Delete student completely</button>
+    </form>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:1rem">
+  <h2>Face samples <span class="muted">· {{ samples|length }} / {{ cfg.max_samples_per_student }}</span></h2>
+  {% if samples %}
+  <div class="samples">
+    {% for e in samples %}
+    <div class="sample">
+      {% if e.image_path %}<img src="{{ url_for('face_image', student_id=student.student_id, name=e.image_path.split('/')[-1]) }}" alt="sample {{ e.embedding_id }}" loading="lazy">{% else %}<div class="empty">no image</div>{% endif %}
+      <div>
+        <span title="{{ e.capture_date }}">{{ e.source }}</span>
+        <form class="inline" method="post" action="{{ url_for('sample_delete', embedding_id=e.embedding_id) }}" onsubmit="return confirm('Remove this sample?')">
+          <button class="btn ghost sm" title="Remove sample" aria-label="Remove sample">✕</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="muted" style="font-size:.85rem">enroll = webcam enrollment · upload = photo · auto = added automatically after a confident attendance recognition (max {{ cfg.auto_update_max_per_student }})</p>
+  {% else %}<div class="empty">No face samples – this student cannot be recognised yet.</div>{% endif %}
+</div>
+
+<div class="card table-wrap">
+  <h2>Attendance history</h2>
+  {% if history %}
+  <table>
+    <tr><th>Date</th><th>Subject</th><th>Lecture</th><th>First check-in</th><th>Final check-in</th><th class="num">Value</th></tr>
+    {% for r in history %}
+    <tr><td>{{ r.date }}</td><td>{{ r.subject }}</td><td><a href="{{ url_for('lecture_live', lecture_id=r.lecture_id) }}">{{ r.lecture_name }}</a></td>
+      <td>{{ r.initial_checkin_time[11:] if r.initial_checkin_time else '—' }}</td><td>{{ r.final_checkin_time[11:] if r.final_checkin_time else '—' }}</td>
+      <td class="num"><span class="badge {{ 'b-full' if r.attendance_value == 1.0 else ('b-half' if r.attendance_value == 0.5 else 'b-absent') }}">{{ r.attendance_value }}</span></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="empty">No attendance yet.</div>{% endif %}
+</div>
+{% endblock %}
