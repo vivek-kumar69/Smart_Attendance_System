@@ -92,7 +92,7 @@ def register(app):
     @app.context_processor
     def inject():
         s = sa()
-        return {"active_lecture": s.db.get_active_lecture(), "engine_mode": s.engine.mode,\n                "auth_enabled": current_app.config["SA_REQUIRE_AUTH"]}
+        return {"active_lecture": s.db.get_active_lecture(), "engine_mode": s.engine.mode,\n                "auth_enabled": current_app.config["SA_REQUIRE_AUTH"],\n                "config_browser_camera": current_app.config["SA_BROWSER_CAMERA"]}
 
     # ------------------------------------------------------------ dashboard
     @app.get("/")
