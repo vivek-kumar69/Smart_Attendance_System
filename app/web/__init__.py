@@ -92,7 +92,9 @@ def register(app):
     @app.context_processor
     def inject():
         s = sa()
-        return {"active_lecture": s.db.get_active_lecture(), "engine_mode": s.engine.mode,\n                "auth_enabled": current_app.config["SA_REQUIRE_AUTH"],\n                "config_browser_camera": current_app.config["SA_BROWSER_CAMERA"]}
+        return {"active_lecture": s.db.get_active_lecture(), "engine_mode": s.engine.mode,
+                "auth_enabled": current_app.config["SA_REQUIRE_AUTH"],
+                "config_browser_camera": current_app.config["SA_BROWSER_CAMERA"]}
 
     # ------------------------------------------------------------ dashboard
     @app.get("/")
@@ -133,7 +135,8 @@ def register(app):
         if lec["status"] == "active" and s.engine.lecture_id != lecture_id:
             s.engine.stop()
             s.engine.start_lecture(lecture_id)
-        return render_template("lecture_live.html", lecture=lec, status=s.lectures.status(lecture_id),\n                               browser_camera=current_app.config["SA_BROWSER_CAMERA"])
+        return render_template("lecture_live.html", lecture=lec, status=s.lectures.status(lecture_id),
+                               browser_camera=current_app.config["SA_BROWSER_CAMERA"])
 
     @app.post("/lecture/<int:lecture_id>/end")
     def lecture_end(lecture_id):
@@ -423,8 +426,13 @@ def register(app):
             last = -1
             while True:
                 jpeg, last = engine.wait_jpeg(last, timeout=1.0)
-                yield b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + \
-                    str(len(jpeg)).encode() + b"\r\n\r\n" + jpeg + b"\r\n"
+                yield b"--frame\r
+Content-Type: image/jpeg\r
+Content-Length: " + \
+                    str(len(jpeg)).encode() + b"\r
+\r
+" + jpeg + b"\r
+"
 
         return Response(stream(), mimetype="multipart/x-mixed-replace; boundary=frame",
                         headers={"Cache-Control": "no-store"})
