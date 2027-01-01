@@ -279,6 +279,22 @@ class RecognitionEngine:
         if self.dataset.add_sample(sid, embedding, aligned, "auto", sharp):
             log.info("Auto-added a sample for student %s (similarity %.3f)", sid, similarity)
 
+    def process_browser_frame(self, frame: np.ndarray) -> bytes:
+        """Process one frame supplied by an authenticated browser camera.
+
+        Unlike the local-camera worker, this method is request-driven so the
+        web process never attempts to open a webcam attached to the host.
+        """
+        started = time.monotonic()
+        with self._lock:
+            if self.mode not in ("lecture", "enroll"):
+                raise RuntimeError("Start a lecture or enrollment session before sending camera frames.")
+            image, faces = self.process_frame(frame, started)
+            self._publish(image, faces)
+            elapsed = max(time.monotonic() - started, 0.001)
+            self.fps = round(1.0 / elapsed, 1)
+            return self.latest_jpeg
+
     def _start_thread(self):
         if self._thread and self._thread.is_alive():
             return

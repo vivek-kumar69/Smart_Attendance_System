@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Smart Attendance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main style="max-width:440px;margin:8vh auto;padding:1rem">
+  <section class="card" style="padding:2rem">
+    <div class="brand" style="margin-bottom:1.5rem">Smart<span>Attendance</span></div>
+    <h1>Administrator sign in</h1>
+    <p class="muted">Sign in to manage students, biometric enrollment and attendance records.</p>
+    {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('login') }}">
+      <input type="hidden" name="next" value="{{ request.args.get('next', '/') }}">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" required maxlength="100" style="width:100%;margin:.35rem 0 1rem">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required style="width:100%;margin:.35rem 0 1rem">
+      <button class="btn" type="submit" style="width:100%">Sign in</button>
+    </form>
+    <p class="muted" style="font-size:.8rem;margin-top:1.2rem">This is a single-administrator project. Keep access limited to trusted operators.</p>
+  </section>
+</main>
+</body>
+</html>

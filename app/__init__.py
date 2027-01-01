@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import logging
+import os
 import secrets
 from dataclasses import dataclass
+from datetime import timedelta
 
 from flask import Flask
 
@@ -16,7 +18,7 @@ from .recognition import RecognitionEngine, VisionPipeline
 from .session import LectureManager
 from .utils import Clock
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 
 @dataclass
@@ -52,9 +54,34 @@ def build_services(config: Config | None = None, clock: Clock | None = None) -> 
 def create_app(services: Services | None = None, resume: bool = True) -> Flask:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     services = services or build_services()
+    browser_camera = os.environ.get("SA_BROWSER_CAMERA", "0").strip().lower() in ("1", "true", "yes")
+    require_auth = browser_camera or os.environ.get("SA_REQUIRE_AUTH", "0").strip().lower() in ("1", "true", "yes")
+
+    # In browser-camera deployments, OpenCV receives frames from the logged-in
+    # operator's HTTPS browser. Never try to open a webcam attached to the host.
+    if browser_camera:
+        services.engine.background = False
+
+    if require_auth:
+        missing = [key for key in ("SA_ADMIN_USERNAME", "SA_ADMIN_PASSWORD", "SA_SECRET_KEY")
+                   if not os.environ.get(key)]
+        if missing:
+            raise RuntimeError("Secure deployment is missing required environment variable(s): " +
+                               ", ".join(missing))
+        if len(os.environ["SA_ADMIN_PASSWORD"]) < 16:
+            raise RuntimeError("SA_ADMIN_PASSWORD must contain at least 16 characters.")
+
     app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
-    app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024   # uploads
-    app.secret_key = secrets.token_hex(16)  # only used for flash messages
+    app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
+    app.secret_key = os.environ.get("SA_SECRET_KEY") if require_auth else secrets.token_hex(32)
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SECURE=require_auth,
+        SESSION_COOKIE_SAMESITE="Lax",
+    )
+    app.permanent_session_lifetime = timedelta(hours=8)
+    app.config["SA_BROWSER_CAMERA"] = browser_camera
+    app.config["SA_REQUIRE_AUTH"] = require_auth
     app.extensions["sa"] = services
 
     from .web import register

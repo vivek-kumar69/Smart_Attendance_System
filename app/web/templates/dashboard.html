@@ -2,7 +2,7 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Dashboard</h1><div class="muted">Face-recognition attendance · runs entirely on this computer</div></div>
+  <div><h1>Dashboard</h1><div class="muted">Face-recognition attendance · {{ 'browser webcam mode' if config_browser_camera else 'local webcam mode' }}</div></div>
   {% if active_lecture %}
     <a class="btn" href="{{ url_for('lecture_live', lecture_id=active_lecture.lecture_id) }}">Open running lecture</a>
   {% else %}
@@ -48,7 +48,7 @@
       <dt>Recognition model</dt><dd>SFace (128-D embeddings), local ONNX</dd>
       <dt>Face detector</dt><dd>YuNet, local ONNX</dd>
       <dt>Gallery</dt><dd>{{ gallery.size }} samples · {{ gallery.num_students }} students</dd>
-      <dt>Camera</dt><dd>{{ camera.status }}{% if camera.description %} · {{ camera.description }}{% endif %}</dd>
+      <dt>Camera</dt><dd>{% if config_browser_camera %}Uses the signed-in operator's browser camera on the live lecture page{% else %}{{ camera.status }}{% if camera.description %} · {{ camera.description }}{% endif %}{% endif %}</dd>
       <dt>Engine</dt><dd>{{ engine_mode }}</dd>
     </dl>
     {% if stats.students == 0 %}

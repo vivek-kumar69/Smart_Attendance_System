@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: smart-attendance-system
+    runtime: python
+    plan: standard
+    region: singapore
+    buildCommand: python -m pip install --upgrade pip && pip install -r requirements.txt && python scripts/download_models.py
+    startCommand: python run.py --host 0.0.0.0 --port $PORT --no-browser
+    healthCheckPath: /healthz
+    disk:
+      name: attendance-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: SA_BROWSER_CAMERA
+        value: "1"
+      - key: SA_REQUIRE_AUTH
+        value: "1"
+      - key: SA_DATA_DIR
+        value: /var/data
+      - key: SA_SECRET_KEY
+        sync: false
+      - key: SA_ADMIN_USERNAME
+        sync: false
+      - key: SA_ADMIN_PASSWORD
+        sync: false
