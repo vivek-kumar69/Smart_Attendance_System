@@ -22,6 +22,9 @@
   {% if active_lecture %}
   <a class="live-pill" href="{{ url_for('lecture_live', lecture_id=active_lecture.lecture_id) }}">● Live: {{ active_lecture.lecture_name }}</a>
   {% endif %}
+  {% if auth_enabled %}
+  <form class="inline" method="post" action="{{ url_for('logout') }}"><button class="btn ghost">Sign out</button></form>
+  {% endif %}
 </header>
 <main>
   {% with msgs = get_flashed_messages(with_categories=true) %}
