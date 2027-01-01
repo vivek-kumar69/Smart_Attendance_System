@@ -1,39 +1,49 @@
-# Hosted deployment (browser webcam)
+# Free hosted demo (browser webcam)
 
-The hosted mode is intended for a controlled academic demo or pilot. It changes camera input from a webcam attached to the Python host to the authenticated operator's browser camera. The browser captures a JPEG frame, sends it to Flask over HTTPS, and receives the annotated frame from the existing YuNet/SFace recognition pipeline. Attendance matching and database writes remain server-side.
+This configuration uses Render's free Python web-service tier. It gives the application a public HTTPS `onrender.com` URL without a monthly hosting charge, but it is intended for demonstrations and temporary testing only.
 
-## Deploy with Render
+## Deploy for free with Render
 
-1. Merge the online-camera deployment changes into the repository's `main` branch.
-2. Sign in to [Render](https://render.com/), choose **New → Blueprint**, and connect this GitHub repository. Render reads the root `render.yaml` and provisions the Python web service and a 1 GB persistent disk in Singapore.
-3. Before creating the service, provide the three secret environment values requested by the Blueprint:
+1. Sign in to [Render](https://render.com/).
+2. Choose **New → Blueprint** and connect this GitHub repository on the `main` branch.
+3. Render reads the root `render.yaml`. Confirm that the service plan is **Free** before continuing.
+4. Enter the three secret values:
    - `SA_ADMIN_USERNAME`: choose a non-default administrator name.
    - `SA_ADMIN_PASSWORD`: use a unique password with at least 16 characters.
-   - `SA_SECRET_KEY`: generate a separate random key, for example with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-4. Create the Blueprint and wait for the build and deploy to finish. The build installs the Python dependencies and downloads the checked YuNet and SFace model files. Render assigns the public `https://….onrender.com` address.
-5. Open that HTTPS address, sign in, create a student record, and enroll face samples. For a live lecture, open its page and click **Enable camera**; allow browser camera access. Keep that tab open while taking attendance.
+   - `SA_SECRET_KEY`: generate a separate random key with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+5. Create the Blueprint and wait for the service to build and deploy. Render assigns the service a public HTTPS address such as `https://smart-attendance-system.onrender.com` (the exact hostname is assigned by Render).
+6. Sign in, create test student records, enroll consented demo faces, then open a lecture and click **Enable camera**. Allow the browser to use the webcam and keep the lecture tab open during the demo.
 
-The manifest chooses Render's Standard compute plan (1 CPU / 2 GB RAM) and a 1 GB persistent disk. The disk is mounted at `/var/data`; the app stores its SQLite database, settings, backups, and enrolled face images there. Model files are downloaded during each build and are not stored on the data disk. Render persistent disks require a paid service and a disk-backed service runs as a single instance; this project uses SQLite and is not configured for horizontal scaling.
+## Free-tier limitations — read before using real student data
 
-## Environment settings
+- Render Free web services have 512 MB RAM and 750 free instance hours per workspace per month. They spin down after 15 minutes without inbound traffic; the next visit can take about a minute to wake the service.
+- The free filesystem is ephemeral. This blueprint writes the SQLite database, settings, face images and backups under `/tmp/attendance-data`; these files can disappear whenever the service restarts, redeploys or spins down. Do not enter real attendance records or irreplaceable biometric data.
+- Render can restart free services at any time. There is no persistent disk on the free tier.
+- The OpenCV YuNet/SFace pipeline may be slow or exceed the free service's memory limit under some loads. The successful GitHub unit tests do not guarantee that the hosted service will fit within the free runtime's memory budget. Test the actual deploy before presenting it.
+- Free hosting is suitable for a temporary class/project demo using sample data. It is not suitable for official attendance, production use, or records that must be retained.
 
-The Blueprint sets these non-secret values:
+## Environment variables
+
+The Blueprint sets:
 
 | Variable | Value | Purpose |
 |---|---|---|
-| `SA_BROWSER_CAMERA` | `1` | Use frames sent from the browser; do not open a webcam on the cloud host. |
-| `SA_REQUIRE_AUTH` | `1` | Require administrator sign-in for all application pages and APIs. |
-| `SA_DATA_DIR` | `/var/data` | Keep app data on the persistent disk. |
+| `SA_BROWSER_CAMERA` | `1` | Use the signed-in operator's browser camera, not a webcam attached to the cloud host. |
+| `SA_REQUIRE_AUTH` | `1` | Require single-administrator sign-in for pages and APIs. |
+| `SA_DATA_DIR` | `/tmp/attendance-data` | Temporary data location; it is not persistent on Render Free. |
 
-The three administrator values are entered as secret Blueprint values and are never committed to Git.
+The following values are requested as secrets and are not committed to Git:
 
-## Important operating and privacy notes
+- `SA_ADMIN_USERNAME`
+- `SA_ADMIN_PASSWORD`
+- `SA_SECRET_KEY`
 
-- This is a **single-administrator** setup, not a multi-user institutional system. There are no lecturer/student roles, MFA, SSO, or per-course permissions. Do not publish the URL for unrestricted use.
-- The signed-in operator's browser camera is used for attendance and enrollment. A cloud server cannot access a visitor's physical webcam directly. Camera access requires a secure HTTPS origin and explicit browser permission.
-- Camera frames are sent to the hosted server for processing. Enrollment stores face embeddings and aligned face crops; automatic dataset updates can also add a face sample after a confident match. These are biometric data. Obtain informed consent and institutional approval before enrolling real students, limit access to trusted operators, and delete biometric samples when they are no longer required.
-- The optional head-movement liveness check is basic and is **not** robust anti-spoofing. Recognition may be wrong; review attendance records and provide a correction process rather than relying on facial recognition alone for consequential decisions.
-- Keep regular database backups. A persistent disk protects data across restarts/redeploys, but it is not a substitute for tested off-site backups.
-- Do not use a free ephemeral web service for real attendance records: files written to its local filesystem can be lost on restarts, redeploys, or idle spin-downs.
+## Privacy and operating notes
 
-For the local desktop workflow, leave `SA_BROWSER_CAMERA` and `SA_REQUIRE_AUTH` unset. The existing `start.bat` / `start.sh` workflow continues to use a webcam attached to the computer running the app.
+- This is a **single-administrator** demo, not a multi-user institutional system. It does not provide lecturer/student roles, MFA, SSO or institution-level access controls. Keep the URL private and share it only with trusted testers.
+- The operator's browser camera sends frames to the hosted server for recognition over HTTPS. The administrator must explicitly allow camera permission.
+- Enrollment stores facial embeddings and aligned face crops. Automatic dataset updates may also add a sample after a confident match. Obtain informed consent and institutional approval before collecting any real biometric data.
+- The optional head-movement liveness check is basic and is not robust anti-spoofing. Face recognition can make mistakes; review results and provide a correction method.
+- Never use this free deployment for official attendance. For retained records, you need a paid persistent-storage design or a separately configured managed database and biometric object storage.
+
+For the local desktop workflow, leave `SA_BROWSER_CAMERA` and `SA_REQUIRE_AUTH` unset. The existing `start.bat` / `start.sh` workflow continues to use the webcam attached to the computer running the app.
