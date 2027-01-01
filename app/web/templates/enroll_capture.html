@@ -7,7 +7,15 @@
 </div>
 <div class="live">
   <div class="stack">
+    {% if browser_camera %}
+    <div class="video browser-camera">
+      <video id="browser-video" autoplay muted playsinline></video>
+      <img id="processed-frame" class="processed-overlay" alt="Enrollment quality and face detection overlay" hidden>
+      <span class="cam-status" id="cam">Click Start capture to allow camera access</span>
+    </div>
+    {% else %}
     <div class="video"><img id="video" alt="Camera preview" src="{{ url_for('snapshot') }}"><span class="cam-status" id="cam">camera idle</span></div>
+    {% endif %}
   </div>
   <aside class="stack">
     <div class="card">
@@ -35,25 +43,94 @@
 {% block scripts %}
 <script>
 const SID = {{ student.student_id }};
-const video = document.getElementById('video');
-let timer = null;
+const BROWSER_CAMERA = {{ 'true' if browser_camera else 'false' }};
+const video = document.getElementById(BROWSER_CAMERA ? 'browser-video' : 'video');
+let timer = null, browserStream = null, sendingFrame = false, processedUrl = null;
+
 async function start() {
   const r = await fetch(`/api/enroll/${SID}/start`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
   const d = await r.json();
   if (!r.ok) { document.getElementById('msg').textContent = d.error; return; }
-  video.src = '/video_feed?ts=' + Date.now();
+  if (BROWSER_CAMERA) {
+    try {
+      browserStream = await navigator.mediaDevices.getUserMedia({
+        video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}}, audio: false
+      });
+      video.srcObject = browserStream;
+      await video.play();
+      document.getElementById('cam').textContent = 'Browser camera connected';
+      processBrowserFrames();
+    } catch (error) {
+      document.getElementById('msg').textContent = 'Camera unavailable: ' + (error.message || error);
+      await stop();
+      return;
+    }
+  } else {
+    video.src = '/video_feed?ts=' + Date.now();
+  }
   if (!timer) timer = setInterval(poll, 500);
 }
+
 async function stop() {
-  await fetch('/api/engine/stop', {method: 'POST'});
+  await fetch('/api/engine/stop', {method: 'POST'}).catch(() => {});
+  if (browserStream) browserStream.getTracks().forEach(track => track.stop());
+  browserStream = null;
+  if (BROWSER_CAMERA) {
+    video.srcObject = null;
+    const overlay = document.getElementById('processed-frame');
+    overlay.hidden = true;
+    overlay.removeAttribute('src');
+    if (processedUrl) URL.revokeObjectURL(processedUrl);
+    processedUrl = null;
+  } else {
+    video.src = '/snapshot.jpg?ts=' + Date.now();
+  }
   clearInterval(timer); timer = null;
-  video.src = '/snapshot.jpg?ts=' + Date.now();
   document.getElementById('cam').textContent = 'camera idle';
 }
+
+async function processBrowserFrames() {
+  if (!browserStream) return;
+  if (sendingFrame || video.readyState < 2 || document.hidden) {
+    setTimeout(processBrowserFrames, 250);
+    return;
+  }
+  sendingFrame = true;
+  try {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 640 / video.videoWidth, 480 / video.videoHeight);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.78));
+    if (!blob) throw new Error('Could not capture a camera frame');
+    const response = await fetch('/api/browser-frame', {
+      method: 'POST', headers: {'Content-Type': 'image/jpeg'}, body: blob, cache: 'no-store'
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.error || 'Frame processing failed');
+    }
+    const result = await response.blob();
+    if (processedUrl) URL.revokeObjectURL(processedUrl);
+    processedUrl = URL.createObjectURL(result);
+    const overlay = document.getElementById('processed-frame');
+    overlay.src = processedUrl;
+    overlay.hidden = false;
+  } catch (error) {
+    document.getElementById('cam').textContent = error.message || 'Camera processing error';
+  } finally {
+    sendingFrame = false;
+    if (browserStream) setTimeout(processBrowserFrames, 250);
+  }
+}
+
 async function poll() {
   const d = await (await fetch('/api/status', {cache: 'no-store'})).json();
   const e = d.enrollment;
-  document.getElementById('cam').textContent = d.camera_status === 'running' ? d.camera : (d.camera_error || d.camera_status);
+  if (!BROWSER_CAMERA) {
+    document.getElementById('cam').textContent = d.camera_status === 'running' ? d.camera : (d.camera_error || d.camera_status);
+  }
   if (!e || e.student_id !== SID) return;
   document.getElementById('acc').textContent = e.accepted;
   document.getElementById('tgt').textContent = e.target;
