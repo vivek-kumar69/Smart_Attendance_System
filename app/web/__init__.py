@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import secrets
 import sqlite3
 from datetime import datetime
@@ -36,8 +37,8 @@ def register(app):
         if request.method == "POST":
             username = request.form.get("username", "")
             password = request.form.get("password", "")
-            expected_user = __import__("os").environ.get("SA_ADMIN_USERNAME", "")
-            expected_password = __import__("os").environ.get("SA_ADMIN_PASSWORD", "")
+            expected_user = os.environ.get("SA_ADMIN_USERNAME", "")
+            expected_password = os.environ.get("SA_ADMIN_PASSWORD", "")
             if (secrets.compare_digest(username, expected_user) and
                     secrets.compare_digest(password, expected_password)):
                 session.clear()
