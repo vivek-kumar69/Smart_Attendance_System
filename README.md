@@ -1,12 +1,12 @@
 # Smart Attendance System
 
-**Local, webcam-based attendance using facial recognition.** A collaborative Computer Vision and Pattern Recognition academic project built with Python, OpenCV, YuNet, SFace, Flask and SQLite.
+**Webcam-based attendance using facial recognition.** A collaborative Computer Vision and Pattern Recognition academic project built with Python, OpenCV, YuNet, SFace, Flask and SQLite.
 
-The application runs on the lecturer’s computer. It does not require a cloud API or hosted database.
+The project supports a local desktop workflow using a webcam attached to the lecturer’s computer, plus an authenticated hosted-demo mode that uses the signed-in operator’s browser webcam. Recognition and attendance matching run in the Python application using the included YuNet/SFace pipeline.
 
 ## Features
 
-- Student registration and guided webcam face enrollment.
+- Student registration and guided webcam face enrollment (local webcam or hosted operator-browser camera).
 - YuNet face detection and SFace 128-dimensional facial embeddings.
 - Face alignment and enrollment quality checks (sharpness, brightness, size and sample diversity).
 - Open-set recognition: unknown or ambiguous faces are rejected rather than assigned to the nearest enrolled student.
@@ -15,6 +15,12 @@ The application runs on the lecturer’s computer. It does not require a cloud A
 - Student and lecture management, attendance filters, CSV exports and local SQLite backups.
 - Optional basic head-movement liveness check. This is not a robust anti-spoofing control.
 - Local storage of student records, face embeddings and face crops.
+
+## Live hosted demo
+
+The free Render demo is available at [https://smart-attendance-system-m8qv.onrender.com/](https://smart-attendance-system-m8qv.onrender.com/). It may sleep after inactivity, and its free-tier filesystem is temporary. Use sample data only; do not rely on it for retained or official attendance records. See [DEPLOYMENT.md](DEPLOYMENT.md) for setup and limitations.
+
+The hosted mode is currently operated by one signed-in administrator using that administrator’s browser camera. It does **not** yet provide independent student check-ins from each student’s own device.
 
 ## Technology stack
 
@@ -67,7 +73,7 @@ The first check-in is accepted during the configured initial window and records 
 ## Architecture
 
 ```text
-Webcam -> YuNet face detection -> face alignment -> SFace embedding
+Local webcam or signed-in browser camera -> YuNet face detection -> face alignment -> SFace embedding
        -> cosine-similarity matching / unknown rejection
        -> IoU tracking + temporal voting
        -> attendance rules -> SQLite -> Flask dashboard / CSV
