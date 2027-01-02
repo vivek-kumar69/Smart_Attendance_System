@@ -184,7 +184,8 @@ def register(app):
         if st is None:
             abort(404)
         return render_template("enroll_capture.html", student=st, cfg=s.config.as_dict(),
-                               samples=s.db.count_embeddings(student_id))
+                               samples=s.db.count_embeddings(student_id),
+                               browser_camera=current_app.config["SA_BROWSER_CAMERA"])
 
     # ------------------------------------------------------------ students
     @app.get("/students")
