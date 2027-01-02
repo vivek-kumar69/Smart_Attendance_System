@@ -21,3 +21,14 @@ jobs:
         run: python scripts/download_models.py
       - name: Run deterministic tests
         run: python -m pytest -v
+
+      - name: Package final source archive
+        if: success()
+        run: git archive --format=zip --prefix=Smart_Attendance_System/ --output=Smart_Attendance_System_Final.zip HEAD
+      - name: Upload final project ZIP
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smart_Attendance_System_Final
+          path: Smart_Attendance_System_Final.zip
+          retention-days: 7
