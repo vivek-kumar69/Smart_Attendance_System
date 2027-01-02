@@ -1,8 +1,9 @@
 """Application configuration.
 
 Defaults live in ``DEFAULTS``. Values the administrator changes on the
-Settings page are persisted to ``data/settings.json`` and override the
-defaults on the next start. Everything is local; nothing is sent anywhere.
+Settings page are persisted to ``data/settings.json`` (or the configured
+data directory) and override the defaults on the next start. In hosted
+browser-camera mode, camera frames are sent to the server for processing.
 """
 from __future__ import annotations
 
